@@ -1,0 +1,104 @@
+"""Client for the dane.gov.pl API (https://api.dane.gov.pl/doc)."""
+
+import hashlib
+import json
+import logging
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+
+from flat_price_radar import config
+
+log = logging.getLogger(__name__)
+
+RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
+MAX_ATTEMPTS = 5
+
+
+class DaneGovClient:
+    """Retrying client that caches full result pages on disk, so interrupted runs resume quickly."""
+
+    def __init__(
+        self,
+        cache_dir: Path = config.CACHE_DIR / "dane_gov",
+        per_page: int = 100,
+        backoff_seconds: float = 5.0,
+        transport: httpx.BaseTransport | None = None,
+    ):
+        self.cache_dir = cache_dir
+        self.per_page = per_page
+        self.backoff_seconds = backoff_seconds
+        self._http = httpx.Client(
+            base_url=config.DANE_GOV_API_URL,
+            headers={"User-Agent": config.USER_AGENT, "Accept": "application/json"},
+            timeout=httpx.Timeout(150, connect=15),
+            follow_redirects=True,
+            transport=transport,
+        )
+
+    def get(self, url: str, params: dict | None = None) -> httpx.Response:
+        problem = ""
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt:
+                delay = self.backoff_seconds * 2 ** (attempt - 1)
+                log.warning("GET %s: %s, retry %d in %.0f s", url, problem, attempt, delay)
+                time.sleep(delay)
+            try:
+                response = self._http.get(url, params=params)
+            except httpx.TransportError as error:
+                problem = repr(error)
+                continue
+            if response.status_code in RETRYABLE_STATUSES:
+                problem = f"HTTP {response.status_code}"
+                continue
+            response.raise_for_status()
+            return response
+        raise RuntimeError(f"GET {url} failed {MAX_ATTEMPTS} times, last error: {problem}")
+
+    def download(self, url: str) -> bytes:
+        return self.get(url).content
+
+    def iter_datasets(self, title_phrase: str) -> Iterator[tuple[dict, dict | None]]:
+        """Yield (dataset, institution) pairs for datasets whose title contains the phrase."""
+        params = {"title[phrase]": title_phrase, "include": "institution"}
+        for page in self._iter_pages("/datasets", params):
+            included = page.get("included", [])
+            institutions = {item["id"]: item for item in included if item["type"] == "institution"}
+            for dataset in page["data"]:
+                relationship = dataset.get("relationships", {}).get("institution", {})
+                institution_id = (relationship.get("data") or {}).get("id")
+                yield dataset, institutions.get(institution_id)
+
+    def iter_resources(self, created_since: str) -> Iterator[dict]:
+        """Yield every file published on the portal since the given ISO date or datetime."""
+        for page in self._iter_pages("/resources", {"created[gte]": created_since}):
+            yield from page["data"]
+
+    def _iter_pages(self, path: str, params: dict) -> Iterator[dict]:
+        # The API stops at page 100, so we page by id ("after the last id seen") instead.
+        last_id = 0
+        while True:
+            page_params = {**params, "sort": "id", "per_page": self.per_page, "id[gt]": last_id}
+            page = self._get_page(path, page_params)
+            yield page
+            if len(page["data"]) < self.per_page:
+                return
+            last_id = int(page["data"][-1]["id"])
+
+    def _get_page(self, path: str, params: dict) -> dict:
+        cache_file = self.cache_dir / path.strip("/") / f"{_cache_key(path, params)}.json"
+        if cache_file.exists():
+            return json.loads(cache_file.read_text(encoding="utf-8"))
+        page = self.get(path, params).json()
+        # The last page is never cached: it keeps growing as new items are published.
+        if len(page["data"]) == self.per_page:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(page, ensure_ascii=False), encoding="utf-8")
+        return page
+
+
+def _cache_key(path: str, params: dict) -> str:
+    query = "&".join(f"{key}={params[key]}" for key in sorted(params))
+    return hashlib.sha256(f"{path}?{query}".encode()).hexdigest()[:24]

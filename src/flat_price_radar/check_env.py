@@ -54,7 +54,7 @@ def check_dane_gov() -> tuple[str, str]:
     try:
         response = httpx.get(
             f"{config.DANE_GOV_API_URL}/datasets",
-            params={"title[phrase]": config.PRICE_DATASET_TITLE, "per_page": 1},
+            params={"title[phrase]": config.PRICE_DATASET_TITLE_PHRASE, "per_page": 1},
             headers={"User-Agent": config.USER_AGENT, "Accept": "application/json"},
             timeout=30,
         )
