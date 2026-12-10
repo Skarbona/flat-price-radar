@@ -36,6 +36,7 @@ def catalog_row(dataset: dict, institution: dict | None) -> dict:
         "created": attributes.get("created"),
         "modified": attributes.get("modified"),
         "verified": attributes.get("verified"),
+        "resource_modified": attributes.get("resource_modified"),
         "formats": ",".join(attributes.get("formats") or []),
         "source_type": source.get("type") or "manual",
         "update_frequency": attributes.get("update_frequency"),
@@ -57,9 +58,17 @@ def build_catalog(client: DaneGovClient) -> pd.DataFrame:
     ]
     catalog = pd.DataFrame(rows)
     catalog["institution_id"] = catalog["institution_id"].astype("Int64")
-    for column in ("created", "modified", "verified"):
+    for column in ("created", "modified", "verified", "resource_modified"):
         catalog[column] = pd.to_datetime(catalog[column], utc=True, format="ISO8601")
     return catalog
+
+
+def is_price_list(catalog: pd.DataFrame) -> pd.Series:
+    """Developer accounts, plus the few developers registered as ordinary companies."""
+    from_developer = catalog["institution_type"] == "developer"
+    titled_as_price_list = catalog["title"].str.contains("ceny ofertowe", case=False)
+    cites_art_19b = catalog["notes"].str.contains("19b", regex=False)
+    return from_developer | titled_as_price_list | cites_art_19b
 
 
 def main() -> None:

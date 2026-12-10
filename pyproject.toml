@@ -19,6 +19,7 @@ dependencies = [
 [project.scripts]
 check-env = "flat_price_radar.check_env:main"
 build-catalog = "flat_price_radar.catalog:main"
+download-latest = "flat_price_radar.latest_files:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
@@ -36,6 +37,7 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
