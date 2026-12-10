@@ -12,6 +12,4 @@ CATALOG_PATH = DATA_DIR / "catalog" / "datasets.parquet"
 load_dotenv(PROJECT_ROOT / ".env", override=True)
 
 DANE_GOV_API_URL = "https://api.dane.gov.pl/1.4"
-# Matches the ministry's suggested title "Ceny ofertowe mieszkań dewelopera ..." and its variants.
-PRICE_DATASET_TITLE_PHRASE = "Ceny ofertowe"
 USER_AGENT = "flat-price-radar/0.1 (+https://github.com/Skarbona/flat-price-radar)"

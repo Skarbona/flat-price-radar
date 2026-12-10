@@ -60,16 +60,17 @@ class DaneGovClient:
     def download(self, url: str) -> bytes:
         return self.get(url).content
 
-    def iter_datasets(self, title_phrase: str) -> Iterator[tuple[dict, dict | None]]:
-        """Yield (dataset, institution) pairs for datasets whose title contains the phrase."""
-        params = {"title[phrase]": title_phrase, "include": "institution"}
-        for page in self._iter_pages("/datasets", params):
-            included = page.get("included", [])
-            institutions = {item["id"]: item for item in included if item["type"] == "institution"}
-            for dataset in page["data"]:
-                relationship = dataset.get("relationships", {}).get("institution", {})
-                institution_id = (relationship.get("data") or {}).get("id")
-                yield dataset, institutions.get(institution_id)
+    # Title filters and include=institution make the API answer in minutes instead of seconds,
+    # so we list everything with plain queries and filter and join locally.
+    def iter_datasets(self) -> Iterator[dict]:
+        """Yield every dataset on the portal."""
+        for page in self._iter_pages("/datasets", {}):
+            yield from page["data"]
+
+    def iter_institutions(self) -> Iterator[dict]:
+        """Yield every publisher on the portal: public bodies and developers alike."""
+        for page in self._iter_pages("/institutions", {}):
+            yield from page["data"]
 
     def iter_resources(self, created_since: str) -> Iterator[dict]:
         """Yield every file published on the portal since the given ISO date or datetime."""
@@ -85,7 +86,10 @@ class DaneGovClient:
             yield page
             if len(page["data"]) < self.per_page:
                 return
-            last_id = int(page["data"][-1]["id"])
+            page_last_id = int(page["data"][-1]["id"])
+            if page_last_id <= last_id:
+                raise RuntimeError(f"GET {path} ignored id[gt]={last_id}, stopping to avoid a loop")
+            last_id = page_last_id
 
     def _get_page(self, path: str, params: dict) -> dict:
         cache_file = self.cache_dir / path.strip("/") / f"{_cache_key(path, params)}.json"
