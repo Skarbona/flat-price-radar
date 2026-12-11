@@ -22,6 +22,7 @@ check-env = "flat_price_radar.check_env:main"
 build-catalog = "flat_price_radar.catalog:main"
 download-latest = "flat_price_radar.latest_files:main"
 backfill-history = "flat_price_radar.backfill:main"
+collect = "flat_price_radar.collect:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]

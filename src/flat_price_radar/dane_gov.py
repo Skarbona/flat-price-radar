@@ -89,9 +89,16 @@ class DaneGovClient:
         for page in self._iter_pages("/resources", params, use_cache=False):
             yield from page["data"]
 
-    def _iter_pages(self, path: str, params: dict, use_cache: bool = True) -> Iterator[dict]:
+    def iter_resources_after(self, resource_id: int) -> Iterator[dict]:
+        """Yield every file published on the portal after the given one, oldest first."""
+        for page in self._iter_pages("/resources", {}, use_cache=False, after_id=resource_id):
+            yield from page["data"]
+
+    def _iter_pages(
+        self, path: str, params: dict, use_cache: bool = True, after_id: int = 0
+    ) -> Iterator[dict]:
         # The API stops at page 100, so we page by id ("after the last id seen") instead.
-        last_id = 0
+        last_id = after_id
         while True:
             page_params = {**params, "sort": "id", "per_page": self.per_page, "id[gt]": last_id}
             if use_cache:

@@ -2,7 +2,6 @@
 
 import logging
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import pandas as pd
@@ -10,16 +9,14 @@ from tqdm import tqdm
 
 from flat_price_radar import config
 from flat_price_radar.catalog import is_price_list
+from flat_price_radar.collect import add_files
 from flat_price_radar.dane_gov import DaneGovClient
 from flat_price_radar.history import History
-from flat_price_radar.latest_files import DOWNLOAD_WORKERS, fetch, resource_row
+from flat_price_radar.latest_files import resource_row
 from flat_price_radar.locations import rows_in_city
 from flat_price_radar.readers import UnreadableFile, read_price_file
 
 log = logging.getLogger(__name__)
-
-# Progress is saved after every batch, so an interrupted run loses at most one batch of work.
-BATCH_SIZE = 500
 
 
 def developers_in_city(latest: pd.DataFrame, catalog: pd.DataFrame) -> set[int]:
@@ -73,26 +70,7 @@ def main() -> None:
     history = History.load(config.HISTORY_DIR)
     todo = snapshots[~snapshots["resource_id"].isin(history.processed)]
     log.info("%d files, %d weekly snapshots, %d to read", len(resources), len(snapshots), len(todo))
-    failed = 0
-    with ThreadPoolExecutor(DOWNLOAD_WORKERS) as pool, tqdm(total=len(todo), desc="files") as bar:
-        for start in range(0, len(todo), BATCH_SIZE):
-            batch = list(todo.iloc[start : start + BATCH_SIZE].itertuples())
-            downloads = pool.map(lambda file: fetch(client, file.url), batch)
-            for file, (content, error) in zip(batch, downloads, strict=True):
-                bar.update()
-                if error:
-                    failed += 1
-                    continue
-                try:
-                    table = read_price_file(content)
-                except UnreadableFile as problem:
-                    history.add(
-                        file.resource_id, file.dataset_id, file.data_date, None, str(problem)
-                    )
-                    continue
-                rows = rows_in_city(table, config.CITY)
-                history.add(file.resource_id, file.dataset_id, file.data_date, rows)
-            history.save(config.HISTORY_DIR)
+    failed = add_files(client, history, todo, config.HISTORY_DIR)
 
     saved_to = config.HISTORY_DIR.relative_to(config.PROJECT_ROOT)
     print(f"{len(history.files):,} files and {len(history.rows):,} distinct rows in {saved_to}")

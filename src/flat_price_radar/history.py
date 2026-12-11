@@ -26,6 +26,7 @@ class History:
         self.rows: dict[tuple[int, str], Row] = {}
         self.layouts: dict[str, list[str]] = {}
         self.files: list[dict] = []
+        self.datasets: set[int] = set()
 
     @property
     def processed(self) -> set[int]:
@@ -39,20 +40,26 @@ class History:
         rows: pd.DataFrame | None,
         problem: str | None = None,
     ) -> None:
-        """Record one file: its rows, or the reason it couldn't be read."""
-        new = 0 if rows is None else self._add_rows(dataset_id, data_date, rows)
+        """Record one file: its rows in the city, or the reason it couldn't be read."""
+        has_rows = rows is not None and not rows.empty
+        # Files of datasets that never listed a property in the city aren't worth a record. An
+        # empty file of a known dataset is: it says that everything there has been sold.
+        if not has_rows and dataset_id not in self.datasets:
+            return
+        new = self._add_rows(dataset_id, data_date, rows) if has_rows else 0
         self.files.append(
             {
                 "resource_id": resource_id,
                 "dataset_id": dataset_id,
                 "data_date": data_date,
-                "city_rows": 0 if rows is None else len(rows),
+                "city_rows": len(rows) if has_rows else 0,
                 "new_rows": new,
                 "problem": problem,
             }
         )
 
     def _add_rows(self, dataset_id: int, data_date: str, rows: pd.DataFrame) -> int:
+        self.datasets.add(dataset_id)
         names = [str(name) for name in rows.columns]
         layout_id = _digest(json.dumps(names, ensure_ascii=False))
         self.layouts.setdefault(layout_id, names)
@@ -90,6 +97,7 @@ class History:
         for record in pd.read_parquet(directory / "rows.parquet").to_dict("records"):
             key = (int(record.pop("dataset_id")), record.pop("row_id"))
             history.rows[key] = Row(**record)
+            history.datasets.add(key[0])
         for layout in pd.read_parquet(directory / "layouts.parquet").itertuples(index=False):
             history.layouts[layout.layout_id] = list(layout.column_names)
         history.files = pd.read_parquet(directory / "files.parquet").to_dict("records")

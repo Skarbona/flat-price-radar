@@ -30,15 +30,25 @@ def test_the_same_row_in_two_datasets_is_kept_for_each():
     assert sorted(dataset_id for dataset_id, _ in history.rows) == [7, 8]
 
 
+def test_files_are_recorded_only_for_datasets_that_have_had_rows_in_the_city():
+    history = History()
+    history.add(1, 8, "2026-12-01", snapshot())
+    history.add(2, 7, "2026-12-01", snapshot(["A1", "500000"]))
+    history.add(3, 7, "2026-12-08", snapshot())
+
+    assert history.processed == {2, 3}
+
+
 def test_history_survives_a_save_and_a_load(tmp_path):
     history = History()
     history.add(1, 7, "2026-12-01", snapshot(["A1", "500000"]))
-    history.add(2, 8, "2026-12-01", None, problem="no reader for pdf files")
+    history.add(2, 7, "2026-12-08", None, problem="no reader for pdf files")
     history.save(tmp_path)
 
     loaded = History.load(tmp_path)
 
     assert loaded.rows == history.rows
     assert loaded.layouts == history.layouts
+    assert loaded.datasets == {7}
     assert loaded.processed == {1, 2}
     assert loaded.files[1]["problem"] == "no reader for pdf files"
