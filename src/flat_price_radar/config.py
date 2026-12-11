@@ -14,6 +14,8 @@ FILES_DIR = DATA_DIR / "files"
 HISTORY_DIR = DATA_DIR / "history"
 MAPPINGS_PATH = DATA_DIR / "normalized" / "mappings.json"
 OFFERS_PATH = DATA_DIR / "normalized" / "offers.parquet"
+FLATS_PATH = DATA_DIR / "dataset" / "flats.parquet"
+PRICES_PATH = DATA_DIR / "dataset" / "prices.parquet"
 
 # The project follows one city's market; every other location is filtered out.
 CITY = "Wrocław"
@@ -25,6 +27,7 @@ USER_AGENT = "flat-price-radar/0.1 (+https://github.com/Skarbona/flat-price-rada
 
 
 def setup_logging() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # httpx logs every request at INFO: thousands of lines per run that bury the progress bars.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # HTTP libraries log every request at INFO, thousands of lines per run that bury the
+    # progress bars. So libraries only show warnings, and our own modules log at INFO.
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("flat_price_radar").setLevel(logging.INFO)
