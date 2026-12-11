@@ -15,6 +15,13 @@ UUID_SUFFIX = re.compile(
 )
 # A flat in a file older than this, with no newer file from its developer, may be out of date.
 STALE_AFTER_DAYS = 14
+# A developer that renumbers its offer drops at least this many numbers from one file and adds
+# at least as many new ones to it. Below that, it's ordinary sales and new listings.
+MIN_RENUMBERED = 5
+# Prices outside these ranges are mistakes in the files: 0.00, or the price per m² put in the
+# price column.
+PLAUSIBLE_PRICE = (50_000, 20_000_000)
+PLAUSIBLE_PRICE_PER_M2 = (1_000, 100_000)
 
 OBSERVED_SQL = """
 -- Every day a flat was published on: the dates of the files read from its datasets that fall
@@ -63,8 +70,10 @@ WITH seen AS (
 ), attributes AS (
     -- The newest value of every attribute that some row states.
     SELECT flat_id,
+           any_value(institution_id) AS developer_id,
            any_value(institution) AS developer,
            arg_max(unit_id, last_seen) AS unit_id,
+           arg_min(unit_id, first_seen) AS first_unit_id,
            arg_max(property_type, last_seen) AS property_type,
            arg_max(investment, last_seen) FILTER (WHERE investment IS NOT NULL) AS investment,
            arg_max(street, last_seen) FILTER (WHERE street IS NOT NULL) AS street,
@@ -108,9 +117,12 @@ def build(offers: pd.DataFrame, files: pd.DataFrame, catalog: pd.DataFrame):
     """Return the flats and their price periods, as two tables."""
     homes = offers[
         offers["property_type"].isin(["flat", "house"])
-        & offers["price"].notna()
+        & offers["price"].between(*PLAUSIBLE_PRICE)
         & offers["unit_id"].notna()
     ].merge(catalog[["dataset_id", "institution_id", "institution"]], on="dataset_id")
+    homes["price_per_m2"] = homes["price_per_m2"].where(
+        homes["price_per_m2"].between(*PLAUSIBLE_PRICE_PER_M2)
+    )
     homes["unit_id"] = [UUID_SUFFIX.sub("", unit.strip()) for unit in homes["unit_id"]]
     keys = zip(homes["institution_id"], homes["unit_id"], strict=True)
     homes["flat_id"] = [flat_id(developer, unit) for developer, unit in keys]
@@ -120,11 +132,56 @@ def build(offers: pd.DataFrame, files: pd.DataFrame, catalog: pd.DataFrame):
     readable = files[files["problem"].isna()]
     days = pd.DataFrame(
         {"dataset_id": readable["dataset_id"], "day": pd.to_datetime(readable["data_date"]).dt.date}
-    )
+    ).drop_duplicates()
 
+    flats, prices = _tables(homes, days)
+    links = renumbered(flats)
+    if links:
+        homes["flat_id"] = [_oldest(links, flat) for flat in homes["flat_id"]]
+        flats, prices = _tables(homes, days)
+    return flats, prices
+
+
+def renumbered(flats: pd.DataFrame) -> dict[str, str]:
+    """New flat id -> old flat id, for flats that only got a new number from their developer.
+
+    The old numbers vanish from a file and as many new ones appear in it. We pair them by area
+    and price, and twins with the same area and price in the order of their numbers.
+    """
+    links = {}
+    gone = flats[flats["status"] == "gone"]
+    for (developer_id, day), old in gone.groupby(["developer_id", "gone_on"]):
+        new = flats[(flats["developer_id"] == developer_id) & (flats["first_seen"] == day)]
+        if min(len(old), len(new)) < MIN_RENUMBERED:
+            continue
+        old = old.assign(area_key=old["area"].round(2), price_key=old["price"].round())
+        new = new.assign(area_key=new["area"].round(2), price_key=new["first_price"].round())
+        for (area, price), old_twins in old.groupby(["area_key", "price_key"]):
+            new_twins = new[(new["area_key"] == area) & (new["price_key"] == price)]
+            pairs = zip(_by_number(old_twins), _by_number(new_twins), strict=False)
+            links.update({new_id: old_id for old_id, new_id in pairs})
+    return links
+
+
+def _by_number(flats: pd.DataFrame) -> list[str]:
+    """Flat ids in the order of their unit numbers, shorter numbers first: '9' before '10'."""
+    order = sorted(
+        zip(flats["unit_id"], flats["flat_id"], strict=True), key=lambda u: (len(u[0]), u)
+    )
+    return [flat_id for _, flat_id in order]
+
+
+def _oldest(links: dict[str, str], flat: str) -> str:
+    # A flat renumbered twice links to an id that was itself renumbered.
+    while flat in links:
+        flat = links[flat]
+    return flat
+
+
+def _tables(homes: pd.DataFrame, days: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     db = duckdb.connect()
     db.register("homes", homes)
-    db.register("files", days.drop_duplicates())
+    db.register("files", days)
     db.execute(OBSERVED_SQL)
     prices = db.sql(PRICES_SQL).df()
     db.register("prices", prices)

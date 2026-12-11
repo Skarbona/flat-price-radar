@@ -28,6 +28,7 @@ backfill-history = "flat_price_radar.backfill:main"
 collect = "flat_price_radar.collect:main"
 normalize = "flat_price_radar.normalize:main"
 build-flats = "flat_price_radar.flats:main"
+publish-dataset = "flat_price_radar.publish:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
@@ -46,6 +47,7 @@ testpaths = ["tests"]
 dev = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
+    "nbconvert>=7.18.0",
     "openpyxl>=3.1.5",
     "pytest>=9.2.0",
     "ruff>=0.17.6",

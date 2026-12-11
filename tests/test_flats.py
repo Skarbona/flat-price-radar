@@ -1,6 +1,6 @@
 import pandas as pd
 
-from flat_price_radar.flats import build, unit_key
+from flat_price_radar.flats import build, renumbered, unit_key
 
 UUID = "7edacd80-50a7-44d5-b490-0c85a97711d0"
 
@@ -24,6 +24,37 @@ def test_unit_key_ignores_case_spaces_and_an_appended_uuid():
     assert unit_key(" B 7 ") == "b7"
 
 
+def test_a_renumbered_offer_is_linked_to_the_old_numbers_by_area_and_price():
+    day = pd.Timestamp("2026-11-22")
+    # Twins: B/1/1 and B/2/1 have the same area and price, so they pair in number order.
+    sizes = [("B/1/1", 50.0, 500_000), ("B/2/1", 50.0, 500_000), ("B/1/2", 61.5, 640_000)]
+    sizes += [("B/1/3", 72.1, 750_000), ("B/1/4", 38.2, 410_000)]
+    old = [
+        {"flat_id": f"old {unit}", "unit_id": unit, "area": area, "price": price}
+        | {
+            "first_price": price,
+            "status": "gone",
+            "gone_on": day,
+            "first_seen": day.replace(month=9),
+        }
+        for unit, area, price in sizes
+    ]
+    new = [
+        {"flat_id": f"new {number}", "unit_id": str(number), "area": area, "first_price": price}
+        | {"price": price, "status": "on offer", "gone_on": pd.NaT, "first_seen": day}
+        for number, (_, area, price) in zip(range(9001, 9006), sizes, strict=True)
+    ]
+    flats = pd.DataFrame(old + new).assign(developer_id=1)
+
+    assert renumbered(flats) == {
+        "new 9001": "old B/1/1",
+        "new 9002": "old B/2/1",
+        "new 9003": "old B/1/2",
+        "new 9004": "old B/1/3",
+        "new 9005": "old B/1/4",
+    }
+
+
 def test_build_follows_each_flat_across_files_and_datasets():
     offers = pd.DataFrame(
         [
@@ -32,9 +63,10 @@ def test_build_follows_each_flat_across_files_and_datasets():
             # The same flat in another dataset of the developer, with a UUID appended.
             row(11, f"A1_{UUID}", 500_000, "2026-12-01", "2026-12-01"),
             row(10, "A2", 300_000, "2026-12-01", "2026-12-01"),
-            # One file lists A3 twice: alone and with a parking space.
+            # One file lists A3 three times: alone, with a parking space, and with a broken 0.00.
             row(10, "A3", 600_000, "2026-12-15", "2026-12-15"),
             row(10, "A3", 650_000, "2026-12-15", "2026-12-15"),
+            row(10, "A3", 0, "2026-12-15", "2026-12-15"),
             row(10, "P1", 50_000, "2026-12-01", "2026-12-15", property_type="parking"),
             row(20, "B1", 400_000, "2026-11-01", "2026-11-01"),
         ]
