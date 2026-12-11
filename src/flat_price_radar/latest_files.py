@@ -51,6 +51,16 @@ def file_name(resource_id: int, file_format: str | None) -> str:
     return f"{resource_id}.{file_format or 'bin'}"
 
 
+def fetch(client: DaneGovClient, url: str) -> tuple[bytes | None, str | None]:
+    """Download a file. Returns its content, or None and the reason it failed."""
+    if not url:
+        return None, "no file to download"
+    try:
+        return client.download(url), None
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        return None, str(error).splitlines()[0]
+
+
 def download_missing(client: DaneGovClient, files: pd.DataFrame, files_dir: Path) -> list:
     """Download the files that are not on disk yet. Returns an error message or None per file."""
     files_dir.mkdir(parents=True, exist_ok=True)
@@ -59,13 +69,10 @@ def download_missing(client: DaneGovClient, files: pd.DataFrame, files_dir: Path
         path = files_dir / file.file_name
         if path.exists():
             return None
-        if not file.url:
-            return "no file to download"
-        try:
-            path.write_bytes(client.download(file.url))
-        except (httpx.HTTPError, httpx.InvalidURL) as error:
-            return str(error).splitlines()[0]
-        return None
+        content, error = fetch(client, file.url)
+        if content is not None:
+            path.write_bytes(content)
+        return error
 
     with ThreadPoolExecutor(DOWNLOAD_WORKERS) as pool:
         return list(tqdm(pool.map(download, files.itertuples()), "files", total=len(files)))

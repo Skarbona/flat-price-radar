@@ -1,5 +1,6 @@
 """Client for the dane.gov.pl API (https://api.dane.gov.pl/doc)."""
 
+import gzip
 import hashlib
 import json
 import logging
@@ -76,6 +77,11 @@ class DaneGovClient:
         for page in self._iter_pages("/institutions", {}):
             yield from page["data"]
 
+    def iter_dataset_resources(self, dataset_id: int) -> Iterator[dict]:
+        """Yield every file ever published in a dataset, oldest first."""
+        for page in self._iter_pages(f"/datasets/{dataset_id}/resources", {}):
+            yield from page["data"]
+
     def iter_resources(self, created_since: str) -> Iterator[dict]:
         """Yield every file published on the portal since the given ISO date or datetime."""
         # The window moves every day, so cached pages would never be read again.
@@ -101,14 +107,15 @@ class DaneGovClient:
             last_id = page_last_id
 
     def _get_page(self, path: str, params: dict) -> dict:
-        cache_file = self.cache_dir / path.strip("/") / f"{_cache_key(path, params)}.json"
+        cache_file = self.cache_dir / path.strip("/") / f"{_cache_key(path, params)}.json.gz"
         if cache_file.exists():
-            return json.loads(cache_file.read_text(encoding="utf-8"))
+            return json.loads(gzip.decompress(cache_file.read_bytes()))
         page = self.get(path, params).json()
         # The last page is never cached: it keeps growing as new items are published.
         if len(page["data"]) == self.per_page:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
-            cache_file.write_text(json.dumps(page, ensure_ascii=False), encoding="utf-8")
+            # A page of 100 verbose JSON items weighs about 250 KB; gzip shrinks it 17 times.
+            cache_file.write_bytes(gzip.compress(json.dumps(page, ensure_ascii=False).encode()))
         return page
 
 

@@ -11,6 +11,10 @@ CACHE_DIR = DATA_DIR / "cache"
 CATALOG_PATH = DATA_DIR / "catalog" / "datasets.parquet"
 LATEST_FILES_PATH = DATA_DIR / "catalog" / "latest_files.parquet"
 FILES_DIR = DATA_DIR / "files"
+HISTORY_DIR = DATA_DIR / "history"
+
+# The project follows one city's market; every other location is filtered out.
+CITY = "Wrocław"
 
 load_dotenv(PROJECT_ROOT / ".env", override=True)
 
