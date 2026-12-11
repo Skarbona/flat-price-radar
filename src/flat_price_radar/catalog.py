@@ -72,7 +72,7 @@ def is_price_list(catalog: pd.DataFrame) -> pd.Series:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    config.setup_logging()
     try:
         catalog = build_catalog(DaneGovClient())
     except RuntimeError as error:

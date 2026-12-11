@@ -72,7 +72,7 @@ def download_missing(client: DaneGovClient, files: pd.DataFrame, files_dir: Path
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    config.setup_logging()
     catalog = pd.read_parquet(config.CATALOG_PATH)
     client = DaneGovClient()
     today = date.today()
