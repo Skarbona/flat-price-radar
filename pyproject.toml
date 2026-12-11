@@ -12,6 +12,7 @@ dependencies = [
     "huggingface-hub>=2.6.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
+    "python-calamine>=0.10.0",
     "python-dotenv>=1.2.4",
     "tqdm>=4.70.1",
 ]
@@ -38,6 +39,7 @@ testpaths = ["tests"]
 dev = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
+    "openpyxl>=3.1.5",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
