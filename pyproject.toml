@@ -17,6 +17,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-calamine>=0.10.0",
     "python-dotenv>=1.2.4",
+    "scikit-learn>=1.10.0",
     "tqdm>=4.70.1",
 ]
 
