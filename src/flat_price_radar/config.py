@@ -8,6 +8,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 CACHE_DIR = DATA_DIR / "cache"
 CATALOG_PATH = DATA_DIR / "catalog" / "datasets.parquet"
+LATEST_FILES_PATH = DATA_DIR / "catalog" / "latest_files.parquet"
+FILES_DIR = DATA_DIR / "files"
 
 load_dotenv(PROJECT_ROOT / ".env", override=True)
 

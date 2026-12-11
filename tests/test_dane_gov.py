@@ -36,6 +36,17 @@ def test_full_pages_come_from_cache_but_the_last_page_is_fetched_again(tmp_path)
     assert len(calls) == 3
 
 
+def test_resource_listings_are_never_cached(tmp_path):
+    calls = []
+    transport = fake_api([1, 2, 3], calls)
+
+    for _ in range(2):
+        client = DaneGovClient(cache_dir=tmp_path, per_page=2, transport=transport)
+        list(client.iter_resources("2026-12-03"))
+
+    assert len(calls) == 4
+
+
 def test_paging_stops_when_the_api_ignores_the_id_filter(tmp_path):
     first_page = {"data": [{"id": "1"}, {"id": "2"}]}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=first_page))

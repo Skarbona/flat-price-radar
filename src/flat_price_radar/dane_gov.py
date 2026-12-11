@@ -58,7 +58,11 @@ class DaneGovClient:
         raise RuntimeError(f"GET {url} failed {MAX_ATTEMPTS} times, last error: {problem}")
 
     def download(self, url: str) -> bytes:
-        return self.get(url).content
+        """Fetch a file in one attempt. Broken certificates or dead domains won't heal on retry."""
+        # Some developer servers answer 406 to the JSON-only Accept header we send to the API.
+        response = self._http.get(url, headers={"Accept": "*/*"})
+        response.raise_for_status()
+        return response.content
 
     # Title filters and include=institution make the API answer in minutes instead of seconds,
     # so we list everything with plain queries and filter and join locally.
@@ -74,15 +78,20 @@ class DaneGovClient:
 
     def iter_resources(self, created_since: str) -> Iterator[dict]:
         """Yield every file published on the portal since the given ISO date or datetime."""
-        for page in self._iter_pages("/resources", {"created[gte]": created_since}):
+        # The window moves every day, so cached pages would never be read again.
+        params = {"created[gte]": created_since}
+        for page in self._iter_pages("/resources", params, use_cache=False):
             yield from page["data"]
 
-    def _iter_pages(self, path: str, params: dict) -> Iterator[dict]:
+    def _iter_pages(self, path: str, params: dict, use_cache: bool = True) -> Iterator[dict]:
         # The API stops at page 100, so we page by id ("after the last id seen") instead.
         last_id = 0
         while True:
             page_params = {**params, "sort": "id", "per_page": self.per_page, "id[gt]": last_id}
-            page = self._get_page(path, page_params)
+            if use_cache:
+                page = self._get_page(path, page_params)
+            else:
+                page = self.get(path, page_params).json()
             yield page
             if len(page["data"]) < self.per_page:
                 return
