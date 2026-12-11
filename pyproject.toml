@@ -10,8 +10,10 @@ requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",
     "huggingface-hub>=2.6.0",
+    "openai>=3.66.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
     "python-calamine>=0.10.0",
     "python-dotenv>=1.2.4",
     "tqdm>=4.70.1",
@@ -23,6 +25,7 @@ build-catalog = "flat_price_radar.catalog:main"
 download-latest = "flat_price_radar.latest_files:main"
 backfill-history = "flat_price_radar.backfill:main"
 collect = "flat_price_radar.collect:main"
+normalize = "flat_price_radar.normalize:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]

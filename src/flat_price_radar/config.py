@@ -12,6 +12,8 @@ CATALOG_PATH = DATA_DIR / "catalog" / "datasets.parquet"
 LATEST_FILES_PATH = DATA_DIR / "catalog" / "latest_files.parquet"
 FILES_DIR = DATA_DIR / "files"
 HISTORY_DIR = DATA_DIR / "history"
+MAPPINGS_PATH = DATA_DIR / "normalized" / "mappings.json"
+OFFERS_PATH = DATA_DIR / "normalized" / "offers.parquet"
 
 # The project follows one city's market; every other location is filtered out.
 CITY = "Wrocław"
