@@ -10,11 +10,11 @@ import pandas as pd
 import xgboost as xgb
 
 from flat_price_radar.baselines import nearest_places, site_prices
+from flat_price_radar.valuation import EARTH_RADIUS_KM
 
 EPOCH = pd.Timestamp("2025-01-01")
 # Rynek, the main square of Wrocław.
 CENTRE = (51.1100, 17.0320)
-EARTH_RADIUS_KM = 6371
 # Features and settings chosen on the months before the test (notebook 06). The developer,
 # the distance to the centre and the listing day are left out: they made the guesses worse.
 FEATURES = ["latitude", "longitude", "area", "rooms", "floor", "nearby_price"]
@@ -68,7 +68,7 @@ def nearby_price(flats: pd.DataFrame, known: pd.DataFrame, sites: int = 5) -> np
     has_location = flats["latitude"].notna().to_numpy()
     if has_location.any() and len(places):
         located = flats[has_location]
-        nearest = nearest_places(places, located, min(sites + 1, len(places)))
+        _, nearest = nearest_places(places, located, min(sites + 1, len(places)))
         prices = places["price_per_m2"].to_numpy()[nearest]
         own = places.index.to_numpy()[nearest] == located["site"].to_numpy()[:, None]
         prices[own] = np.nan

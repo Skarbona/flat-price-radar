@@ -18,6 +18,7 @@ def flat(flat_id, street, postal="50-001", area=50.0, developer_id=1, **values) 
         "flat_id": flat_id,
         "developer_id": developer_id,
         "developer": f"Developer {developer_id}",
+        "investment": None,
         "property_type": "flat",
         "street": street,
         "postal_code": postal,

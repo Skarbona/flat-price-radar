@@ -16,6 +16,8 @@ MAPPINGS_PATH = DATA_DIR / "normalized" / "mappings.json"
 OFFERS_PATH = DATA_DIR / "normalized" / "offers.parquet"
 FLATS_PATH = DATA_DIR / "dataset" / "flats.parquet"
 PRICES_PATH = DATA_DIR / "dataset" / "prices.parquet"
+LLM_CACHE_PATH = DATA_DIR / "valuations" / "llm_cache.jsonl"
+LLM_VALUATIONS_PATH = DATA_DIR / "valuations" / "llm.parquet"
 
 # The project follows one city's market; every other location is filtered out.
 CITY = "Wrocław"

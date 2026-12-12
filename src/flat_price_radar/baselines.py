@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from sklearn.neighbors import BallTree
 
-from flat_price_radar.valuation import COORDINATES
+from flat_price_radar.valuation import COORDINATES, EARTH_RADIUS_KM
 
 
 def global_median(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
@@ -53,12 +53,14 @@ def site_prices(flats: pd.DataFrame) -> pd.DataFrame:
     return flats.groupby("site")[[*COORDINATES, "price_per_m2"]].median().dropna()
 
 
-def nearest_places(places: pd.DataFrame, flats: pd.DataFrame, count: int) -> np.ndarray:
-    """Row numbers of the places nearest to each flat, the nearest first."""
+def nearest_places(
+    places: pd.DataFrame, flats: pd.DataFrame, count: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Distances in km and row numbers of the places nearest to each flat, the nearest first."""
     # The haversine metric measures distances on a sphere, between points given in radians.
     tree = BallTree(np.radians(places[COORDINATES].to_numpy()), metric="haversine")
-    _, nearest = tree.query(np.radians(flats[COORDINATES].to_numpy()), k=count)
-    return nearest
+    distances, nearest = tree.query(np.radians(flats[COORDINATES].to_numpy()), k=count)
+    return distances * EARTH_RADIUS_KM, nearest
 
 
 def _nearest_median(
@@ -69,6 +71,6 @@ def _nearest_median(
     predicted = group_median(train, test, "postal_code")
     has_location = test["latitude"].notna().to_numpy()
     if has_location.any():
-        nearest = nearest_places(places, test[has_location], count)
+        _, nearest = nearest_places(places, test[has_location], count)
         predicted[has_location] = np.median(places["price_per_m2"].to_numpy()[nearest], axis=1)
     return predicted

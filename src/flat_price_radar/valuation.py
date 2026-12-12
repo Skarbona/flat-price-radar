@@ -21,6 +21,7 @@ VALIDATION_FROM = pd.Timestamp("2025-10-01")
 PLAUSIBLE_AREA = (12, 300)
 PLAUSIBLE_PRICE_PER_M2 = (4_000, 80_000)
 COORDINATES = ["latitude", "longitude"]
+EARTH_RADIUS_KM = 6371
 STREET_PREFIX = re.compile(r"^(ul|al|pl|os)\.?\s+")
 POSTAL_CODE = re.compile(r"(\d{2})-?(\d{3})")
 
@@ -57,7 +58,9 @@ def listings(flats: pd.DataFrame) -> pd.DataFrame:
         "flat_id",
         "developer_id",
         "developer",
+        "investment",
         "site",
+        "street",
         "street_key",
         "postal_code",
         "latitude",
