@@ -1,7 +1,16 @@
+import numpy as np
 import pandas as pd
 import pytest
 
-from flat_price_radar.valuation import evaluate, listings, postal_code, split, street_key
+from flat_price_radar.valuation import (
+    evaluate,
+    listings,
+    postal_code,
+    split,
+    street_key,
+    validate,
+    walk_forward,
+)
 
 
 def flat(flat_id, street, postal="50-001", area=50.0, developer_id=1, **values) -> dict:
@@ -84,3 +93,24 @@ def test_evaluate_scores_known_and_new_sites_apart():
     assert scores.loc["known site", "within 5%"] == 0.5
     assert scores.loc["new site", "within 10%"] == 0
     assert scores.loc["new site", "bias"] == pytest.approx(-0.2)
+
+
+def test_walk_forward_learns_each_month_from_the_flats_listed_before_it():
+    days = ["2025-09-01", "2025-10-05", "2025-10-20", "2025-12-01", "2026-08-01"]
+    data = pd.DataFrame(
+        {"site": "1/a", "listed_on": pd.to_datetime(days), "price_per_m2": 10_000.0}
+    )
+    seen = []
+
+    def guess(train, month):
+        seen.append((len(train), month["listed_on"].dt.month.tolist()))
+        return np.full(len(month), 11_000.0)
+
+    guessed = walk_forward(data, guess, pd.Timestamp("2025-10-01"), pd.Timestamp("2026-07-01"))
+    # October's flats learn from September's, and December's from all three before it.
+    # November lists nothing, and the flat of August 2026 is in the test.
+    assert seen == [(1, [10, 10]), (3, [12])]
+    assert guessed["guess"].tolist() == [11_000] * 3
+    scores = validate(data, guess)
+    assert scores.loc["all", "count"] == 3
+    assert scores.loc["all", "median error"] == pytest.approx(0.1)

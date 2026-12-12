@@ -6,6 +6,7 @@ can tell whether an asking price is high or low.
 """
 
 import re
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,8 @@ from flat_price_radar.locations import plain
 
 # Flats listed from this day on are the test set; the models learn from the earlier ones.
 TEST_FROM = pd.Timestamp("2026-07-01")
+# Models and their settings are chosen on the months from this day to the test.
+VALIDATION_FROM = pd.Timestamp("2025-10-01")
 # Outside these ranges the area or the price is a mistake in the file.
 PLAUSIBLE_AREA = (12, 300)
 PLAUSIBLE_PRICE_PER_M2 = (4_000, 80_000)
@@ -95,6 +98,38 @@ def split(
     test = data[data["listed_on"] >= test_from].reset_index(drop=True)
     test["known_site"] = test["site"].isin(train["site"])
     return train, test
+
+
+Guess = Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]
+
+
+def walk_forward(
+    data: pd.DataFrame, guess: Guess, start: pd.Timestamp, end: pd.Timestamp | None = None
+) -> pd.DataFrame:
+    """The flats listed from start to end, guessed the way the radar runs.
+
+    Every month the model learns from all flats listed before it and guesses the flats listed
+    in that month, so it never guesses further ahead than the radar, which learns every day.
+    """
+    flats = data if end is None else data[data["listed_on"] < end]
+    months = pd.date_range(start, flats["listed_on"].max(), freq="MS")
+    guessed = []
+    for month, next_month in zip(months, [*months[1:], None], strict=True):
+        known = flats if next_month is None else flats[flats["listed_on"] < next_month]
+        train, flats_of_month = split(known, test_from=month)
+        if len(flats_of_month):
+            guessed.append(flats_of_month.assign(guess=guess(train, flats_of_month)))
+    return pd.concat(guessed, ignore_index=True)
+
+
+def validate(data: pd.DataFrame, guess: Guess) -> pd.DataFrame:
+    """Score a model on the months before the test, where models and settings are chosen.
+
+    Choosing them by the test score would tune them to the test set, and the score would no
+    longer tell how they do on flats they haven't seen.
+    """
+    guessed = walk_forward(data, guess, VALIDATION_FROM, end=TEST_FROM)
+    return evaluate(guessed, guessed["guess"])
 
 
 def evaluate(test: pd.DataFrame, predicted) -> pd.DataFrame:

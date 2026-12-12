@@ -32,9 +32,14 @@ def test_nearest_flats_and_nearest_sites():
         }
     )
     test = pd.DataFrame(
-        {"latitude": [51.10, np.nan], "longitude": [17.00, np.nan], "postal_code": ["50-001"] * 2}
+        {
+            "site": ["9/new", "1/a", "9/new"],
+            "latitude": [51.10, 51.10, np.nan],
+            "longitude": [17.00, 17.00, np.nan],
+            "postal_code": ["50-001"] * 3,
+        }
     )
-    # The two nearest flats are both on site a; the two nearest sites are a and b. The second
+    # The two nearest flats are both on site a, and the two nearest sites are a and b. The last
     # flat has no coordinates, so it gets the median of its postal code.
-    assert nearest_flats(train, test, neighbours=2).tolist() == [11_000, 16_000]
-    assert nearest_sites(train, test, sites=2).tolist() == [15_500, 16_000]
+    assert nearest_flats(train, test, neighbours=2).tolist() == [11_000, 11_000, 16_000]
+    assert nearest_sites(train, test, sites=2).tolist() == [15_500, 15_500, 16_000]
