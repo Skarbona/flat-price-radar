@@ -19,6 +19,7 @@ PRICES_PATH = DATA_DIR / "dataset" / "prices.parquet"
 LLM_CACHE_PATH = DATA_DIR / "valuations" / "llm_cache.jsonl"
 LLM_VALUATIONS_PATH = DATA_DIR / "valuations" / "llm.parquet"
 RADAR_PATH = DATA_DIR / "valuations" / "radar.parquet"
+FINE_TUNING_DIR = DATA_DIR / "fine_tuning"
 
 # The project follows one city's market; every other location is filtered out.
 CITY = "Wrocław"
@@ -29,6 +30,8 @@ DANE_GOV_API_URL = "https://api.dane.gov.pl/1.4"
 GITHUB_URL = "https://github.com/Skarbona/flat-price-radar"
 USER_AGENT = f"flat-price-radar/0.1 (+{GITHUB_URL})"
 HF_DATASET_REPO = "skarbona/flat-price-radar"
+HF_PROMPTS_REPO = "skarbona/flat-price-radar-prompts"
+HF_VALUER_REPO = "skarbona/flat-price-radar-valuer"
 
 
 def setup_logging() -> None:

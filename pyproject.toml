@@ -33,6 +33,7 @@ build-flats = "flat_price_radar.flats:main"
 publish-dataset = "flat_price_radar.publish:main"
 llm-valuations = "flat_price_radar.llm_valuation:main"
 radar = "flat_price_radar.radar:main"
+fine-tuning-data = "flat_price_radar.fine_tuning:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
