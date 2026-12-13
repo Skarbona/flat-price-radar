@@ -7,11 +7,18 @@ test check it, and the test months score it, like every other model.
 
 import numpy as np
 import pandas as pd
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, hf_hub_download
 
-from flat_price_radar import config
+from flat_price_radar import boosting, config
 from flat_price_radar.llm_valuation import prompts
-from flat_price_radar.valuation import TEST_FROM, VALIDATION_FROM, listings, walk_forward
+from flat_price_radar.radar import mix
+from flat_price_radar.valuation import (
+    TEST_FROM,
+    VALIDATION_FROM,
+    evaluate,
+    listings,
+    walk_forward,
+)
 
 QUESTION = "What is the asking price per m² of this new flat in Wrocław, in zł?"
 ANSWER = "Price per m² in zł: "
@@ -21,6 +28,13 @@ FOLDS = 10
 # The share of the first months' flats described as if their investment were new.
 NEW_SITE_SHARE = 0.5
 COLUMNS = ["flat_id", "listed_on", "known_site", "price_per_m2", "prompt", "completion"]
+# The valuations compared with the fine-tuned model, by their column in compared().
+MODELS = {
+    "xgboost": "XGBoost",
+    "llm": "LLM with retrieval (gpt-6-luna)",
+    "mix": "Mix of the two, the radar's valuation",
+    "fine_tuned": "This adapter",
+}
 
 CARD = """\
 ---
@@ -65,6 +79,84 @@ price. Half of them, picked at random, are described as if their investment were
 of whole investments, since most test flats are on new investments.
 
 Code and evaluation: {github}
+"""
+
+MODEL_CARD = """\
+---
+base_model: meta-llama/Llama-3.2-3B
+library_name: peft
+license: llama3.2
+datasets:
+- {prompts}
+language:
+- en
+- pl
+tags:
+- real-estate
+- wroclaw
+- lora
+- qlora
+pipeline_tag: text-generation
+---
+
+# Flat Price Radar valuer
+
+A LoRA adapter for [Llama 3.2 3B](https://huggingface.co/meta-llama/Llama-3.2-3B) that values new \
+flats in Wrocław. It reads a description of a flat, the most similar flats of its investment and \
+the nearest other investments, with the asking prices of flats listed before it, and answers with \
+the flat's asking price per m² in zł. It's part of [Flat Price Radar]({github}), which follows the \
+asking prices that developers publish on dane.gov.pl.
+
+## Results
+
+The median error of the asking price per m², on flats listed after the ones the adapter learned \
+from, next to the project's other valuations of the same flats:
+
+| valuation | {validation} | {test} | test, new investments | test, bias |
+| --- | --- | --- | --- | --- |
+{rows}
+
+XGBoost learns from the same flats, again every month. The LLM gets the same prompts, and the mix \
+is the radar's valuation: a weighted geometric mean, 80% the LLM and 20% XGBoost. The adapter \
+comes close to the LLM at no cost per valuation, but it needs a GPU to run. It learned the prices \
+up to {last_month:%B %Y}, and on the test months its guesses run {bias}: new flats have been \
+listed dearer since.
+
+## Training
+
+QLoRA on Google Colab, with a T4 GPU, in 2 hours 16 minutes: the base model in 4 bits, and \
+adapters of rank 32 (alpha 64, dropout 0.1) on the attention layers, trained for one epoch on the \
+{train:,} flats listed before {learn_until:%B %Y} in \
+[{prompts}](https://huggingface.co/datasets/{prompts}). The learning rate is 1e-4 with a cosine \
+schedule, and the loss counts only the price. The notebook: \
+[09_fine_tune_on_colab.ipynb]({github}/blob/main/notebooks/09_fine_tune_on_colab.ipynb).
+
+## Use
+
+The base model is gated: accept its license on Hugging Face first.
+
+```python
+import torch
+from datasets import load_dataset
+from peft import AutoPeftModelForCausalLM
+from transformers import AutoTokenizer
+
+model = AutoPeftModelForCausalLM.from_pretrained(
+    "{valuer}", dtype=torch.bfloat16, device_map="auto"
+)
+tokenizer = AutoTokenizer.from_pretrained("{valuer}")
+flat = load_dataset("{prompts}", split="test")[0]
+inputs = tokenizer(flat["prompt"], return_tensors="pt").to(model.device)
+output = model.generate(**inputs, max_new_tokens=4, do_sample=False)
+print(tokenizer.decode(output[0, inputs["input_ids"].shape[1] :], skip_special_tokens=True))
+```
+
+## Limits
+
+- It values the asking prices of new flats in Wrocław, from developers' price lists, not the \
+prices flats sell for.
+- The prompt has to be built the way the project builds it: by `prompts` in \
+`flat_price_radar.llm_valuation`, and `as_prompt` in `flat_price_radar.fine_tuning`.
 """
 
 
@@ -148,6 +240,56 @@ def examples(data: pd.DataFrame) -> dict[str, pd.DataFrame]:
     return splits
 
 
+def compared(data: pd.DataFrame) -> pd.DataFrame:
+    """The flats of the fine-tuned model's validation and test months, valued by every model.
+
+    XGBoost learns again every month. The LLM's guesses come from `uv run llm-valuations`, and
+    the fine-tuned model's from the Colab notebook, which left them next to the adapter.
+    """
+    predictions = pd.read_parquet(hf_hub_download(config.HF_VALUER_REPO, "predictions.parquet"))
+    fine_tuned = predictions[["flat_id", "guess"]].rename(columns={"guess": "fine_tuned"})
+    llm = pd.read_parquet(config.LLM_VALUATIONS_PATH)[["flat_id", "guess"]]
+    guessed = (
+        walk_forward(data, boosting.guess, LEARN_UNTIL)
+        .rename(columns={"guess": "xgboost"})
+        .merge(llm.rename(columns={"guess": "llm"}), on="flat_id")
+        .merge(fine_tuned, on="flat_id")
+    )
+    guessed["mix"] = mix(guessed["xgboost"], guessed["llm"])
+    guessed["split"] = np.where(guessed["listed_on"] < TEST_FROM, "validation", "test")
+    return guessed
+
+
+def card(guessed: pd.DataFrame, train_size: int) -> str:
+    """The adapter's model card, with its scores next to the other valuations'."""
+    scores = {
+        split: {model: evaluate(flats, flats[model]) for model in MODELS}
+        for split, flats in guessed.groupby("split")
+    }
+    rows = []
+    for model, name in MODELS.items():
+        validation, test = scores["validation"][model], scores["test"][model]
+        rows.append(
+            f"| {name} | {validation.loc['all', 'median error']:.1%} "
+            f"| {test.loc['all', 'median error']:.1%} "
+            f"| {test.loc['new site', 'median error']:.1%} | {test.loc['all', 'bias']:+.1%} |"
+        )
+    bias = scores["test"]["fine_tuned"].loc["all", "bias"]
+    last_day = TEST_FROM - pd.Timedelta(days=1)
+    return MODEL_CARD.format(
+        prompts=config.HF_PROMPTS_REPO,
+        valuer=config.HF_VALUER_REPO,
+        github=config.GITHUB_URL,
+        validation=f"{LEARN_UNTIL:%B} to {last_day:%B %Y}",
+        test=f"from {TEST_FROM:%B %Y} (test)",
+        rows="\n".join(rows),
+        last_month=LEARN_UNTIL - pd.Timedelta(days=1),
+        bias=f"{abs(bias):.0%} too low" if bias < 0 else f"{bias:.0%} too high",
+        train=train_size,
+        learn_until=LEARN_UNTIL,
+    )
+
+
 def main() -> None:
     config.setup_logging()
     splits = examples(listings(pd.read_parquet(config.FLATS_PATH)))
@@ -175,3 +317,17 @@ def main() -> None:
         commit_message=f"Prompts of flats listed up to {latest:%d %B %Y}",
     )
     print(f"Published https://huggingface.co/datasets/{config.HF_PROMPTS_REPO}")
+
+
+def publish_card() -> None:
+    config.setup_logging()
+    data = listings(pd.read_parquet(config.FLATS_PATH))
+    text = card(compared(data), train_size=int((data["listed_on"] < LEARN_UNTIL).sum()))
+    HfApi().upload_file(
+        path_or_fileobj=text.encode(),
+        path_in_repo="README.md",
+        repo_id=config.HF_VALUER_REPO,
+        commit_message="Describe the adapter and its scores",
+    )
+    results = text.split("## Results")[1].split("## Training")[0]
+    print(f"Results{results}Published https://huggingface.co/{config.HF_VALUER_REPO}")

@@ -5,6 +5,7 @@ from flat_price_radar.fine_tuning import (
     QUESTION,
     as_completion,
     as_prompt,
+    card,
     examples,
     first_months,
     month_by_month,
@@ -77,3 +78,24 @@ def test_examples_split_by_the_listing_day():
     assert splits["test"]["flat_id"].tolist() == ["f4"]
     assert splits["test"].loc[0, "prompt"].endswith(ANSWER)
     assert splits["test"].loc[0, "completion"] == "14000"
+
+
+def test_card_puts_the_scores_of_every_valuation_in_one_table():
+    guessed = pd.DataFrame(
+        {
+            "split": ["validation", "validation", "test", "test"],
+            "known_site": [True, False, True, False],
+            "price_per_m2": 10_000.0,
+            "xgboost": [11_000.0, 9_000.0, 10_500.0, 8_000.0],
+            "llm": 10_000.0,
+            "mix": 10_000.0,
+            "fine_tuned": [10_000.0, 10_000.0, 9_600.0, 9_600.0],
+        }
+    )
+    text = card(guessed, train_size=9_338)
+    assert text.startswith("---\nbase_model: meta-llama/Llama-3.2-3B\n")
+    assert "| valuation | April to June 2026 | from July 2026 (test) |" in text
+    assert "| XGBoost | 10.0% | 12.5% | 20.0% | -7.5% |" in text
+    assert "| This adapter | 0.0% | 4.0% | 4.0% | -4.0% |" in text
+    assert "its guesses run 4% too low" in text
+    assert "9,338 flats listed before April 2026" in text
