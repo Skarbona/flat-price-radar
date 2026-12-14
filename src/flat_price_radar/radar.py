@@ -88,8 +88,9 @@ def published(table: pd.DataFrame) -> pd.DataFrame:
 def main() -> None:
     config.setup_logging()
     flats = pd.read_parquet(config.FLATS_PATH)
-    valuer = LlmValuer()
+    valuer = LlmValuer(kept_path=config.LLM_KEPT_PATH)
     valued = valuations(listings(flats), valuer)
+    valuer.save_kept()
     valued["reason"] = [
         (valuer.answers.get(flat_id) or {}).get("reason") for flat_id in valued["flat_id"]
     ]

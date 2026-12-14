@@ -172,6 +172,19 @@ def cache_key(prompt: str) -> str:
     return hashlib.sha1(json.dumps([MODEL, SYSTEM_PROMPT, prompt]).encode()).hexdigest()
 
 
+def version() -> str:
+    """Changes with the model or the instructions, after which every flat is worth asking anew."""
+    return hashlib.sha1(json.dumps([MODEL, SYSTEM_PROMPT]).encode()).hexdigest()
+
+
+def load_kept(path: Path) -> dict[str, str]:
+    """The cache key of the answer each flat got first, unless the model or instructions changed."""
+    if not path.exists():
+        return {}
+    kept = json.loads(path.read_text())
+    return kept["flats"] if kept["version"] == version() else {}
+
+
 def load_cache(path: Path) -> dict[str, dict]:
     answers = {}
     if path.exists():
@@ -190,6 +203,10 @@ class LlmValuer:
 
     Every answer goes to a cache file, so each prompt is paid for once, and running again
     only asks about what's new.
+
+    With a kept_path, as the radar runs it, each flat also keeps the answer it got first. The
+    radar values a flat once, in the month it's listed, but later files can still change what
+    its prompt says, such as the coordinates of its site, and that shouldn't ask about it again.
     """
 
     def __init__(
@@ -197,11 +214,14 @@ class LlmValuer:
         client: OpenAI | None = None,
         cache_path: Path = config.LLM_CACHE_PATH,
         workers: int = WORKERS,
+        kept_path: Path | None = None,
     ):
         self.client = client
         self.cache_path = cache_path
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache = load_cache(cache_path)
+        self.kept_path = kept_path
+        self.kept = load_kept(kept_path) if kept_path else None
         self.workers = workers
         self.answers: dict[str, dict | None] = {}
         self.spent = {"calls": 0, "input": 0, "output": 0}
@@ -216,11 +236,13 @@ class LlmValuer:
     def __call__(self, train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
         keys = []
         missing = {}
-        for prompt in prompts(train, test):
-            key = cache_key(prompt)
-            keys.append(key)
+        for flat_id, prompt in zip(test["flat_id"], prompts(train, test), strict=True):
+            key = (self.kept or {}).get(flat_id)
             if key not in self.cache:
-                missing[key] = prompt
+                key = cache_key(prompt)
+                if key not in self.cache:
+                    missing[key] = prompt
+            keys.append(key)
         if missing:
             self.client = self.client or OpenAI(max_retries=MAX_RETRIES)
             month = f"{test['listed_on'].min():%Y-%m}"
@@ -232,8 +254,13 @@ class LlmValuer:
         for flat_id, key in zip(test["flat_id"], keys, strict=True):
             answer = self.cache.get(key)
             self.answers[flat_id] = answer
+            if answer and self.kept is not None:
+                self.kept[flat_id] = key
             guesses.append(answer["price_per_m2"] if answer else np.nan)
         return np.array(guesses, dtype=float)
+
+    def save_kept(self) -> None:
+        self.kept_path.write_text(json.dumps({"version": version(), "flats": self.kept}))
 
     def _ask(self, item: tuple[str, str]) -> None:
         key, prompt = item

@@ -128,6 +128,22 @@ def test_valuer_pays_for_each_prompt_once(train, test, tmp_path):
     assert client.calls == 2 and again.spent["calls"] == 0
 
 
+def test_valuer_keeps_each_flats_first_answer_when_its_prompt_changes(train, test, tmp_path):
+    cache, kept = tmp_path / "cache.jsonl", tmp_path / "kept.json"
+    client = FakeClient()
+    valuer = LlmValuer(client, cache, workers=2, kept_path=kept)
+    assert valuer(train, test).tolist() == [12_000, 15_000]
+    valuer.save_kept()
+    # A later file moves the flat on a known site a little, which changes its prompt.
+    moved = test.assign(latitude=test["latitude"] + 0.01)
+    again = LlmValuer(client, cache, workers=2, kept_path=kept)
+    assert again(train, moved).tolist() == [12_000, 15_000]
+    assert client.calls == 2
+    # Without kept answers, as in the notebooks, the changed prompt is asked anew.
+    LlmValuer(client, cache, workers=2)(train, moved)
+    assert client.calls == 3
+
+
 def test_valuer_leaves_failed_calls_unpaid_and_unanswered(train, test, tmp_path):
     valuer = LlmValuer(FakeClient(OpenAIError("quota")), tmp_path / "cache.jsonl", workers=2)
     assert np.isnan(valuer(train, test)).all()

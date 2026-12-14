@@ -49,7 +49,8 @@ jobs:
       - name: Write the weekly report, on Mondays
         continue-on-error: true
         run: |
-          if [ "$(date -u +%u)" = 1 ] || [ "${{ inputs.report }}" = true ]; then
+          if { [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%u)" = 1 ]; } \
+            || [ "${{ inputs.report }}" = true ]; then
             uv run report
           fi
       - name: Publish the dataset

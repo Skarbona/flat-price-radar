@@ -58,9 +58,9 @@ flowchart LR
    165,000 tokens), and plain code parses the values.
 3. **Build the flats.** The rows of a flat are linked from file to file into one record, with the
    periods of its price. Flats renumbered when the official template changed keep their history.
-4. **Value and rank.** Every flat listed since October 2025 is valued as of the month it was
-   listed, from the flats listed before that month only. The radar compares that valuation with
-   the asking price now.
+4. **Value and rank.** Every flat listed since October 2025 is valued once, as of the month it
+   was listed, from the flats listed before that month only. The radar compares that valuation
+   with the asking price now.
 5. **Hunt, report, publish.** The alerts and the report go to a phone, and the tables to the
    Hugging Face dataset, which the app and the agent read.
 

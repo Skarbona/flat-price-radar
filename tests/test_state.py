@@ -16,6 +16,7 @@ def test_the_state_keeps_what_the_pipeline_cannot_rebuild():
         config.CATALOG_PATH,
         config.MAPPINGS_PATH,
         config.LLM_CACHE_PATH,
+        config.LLM_KEPT_PATH,
         config.HUNTER_MEMORY_PATH,
         config.REPORTS_DIR / "2026-12-14.md",
     ]:

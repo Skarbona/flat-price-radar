@@ -13,6 +13,7 @@ STATE = [
     "catalog/datasets.parquet",  # which datasets on the portal aren't price lists
     "normalized/mappings.json",  # how the LLM mapped each layout of columns
     "valuations/llm_cache.jsonl",  # every LLM valuation, paid for once
+    "valuations/llm_kept.json",  # which of them each flat keeps
     "agent/memory.json",  # the alerts already pushed
     "reports/*.md",  # the weekly reports
 ]
