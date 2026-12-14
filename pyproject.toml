@@ -43,6 +43,8 @@ hunt = "flat_price_radar.hunter:main"
 report = "flat_price_radar.report:main"
 app = "flat_price_radar.app:main"
 publish-space = "flat_price_radar.space:main"
+pull-state = "flat_price_radar.state:pull"
+push-state = "flat_price_radar.state:push"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]

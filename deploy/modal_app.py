@@ -4,8 +4,9 @@ Modal runs the Gradio app in a container that starts when someone opens it, and 
 quiet spell, so it costs nothing while nobody looks. The Hugging Face Space shows it in a frame.
 """
 
+import os
+
 import modal
-from dotenv import dotenv_values
 
 from flat_price_radar import config
 
@@ -26,9 +27,12 @@ image = (
 )
 
 if modal.is_local():
-    # The chat's key of its own, with a spending limit, since anyone can use the app.
-    key = dotenv_values(config.PROJECT_ROOT / ".env").get("SPACE_OPENAI_API_KEY")
-    chat_key = modal.Secret.from_dict({"OPENAI_API_KEY": key} if key else {})
+    # The chat's key of its own, with a spending limit, since anyone can use the app. It comes
+    # from .env on a laptop, and from the repository's secrets in GitHub Actions.
+    key = os.environ.get("SPACE_OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError("SPACE_OPENAI_API_KEY is not set, so the app's chat would be off")
+    chat_key = modal.Secret.from_dict({"OPENAI_API_KEY": key})
 else:
     chat_key = modal.Secret.from_dict({})
 

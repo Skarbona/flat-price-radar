@@ -1,0 +1,78 @@
+name: Daily
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # every morning, after the portal's nightly import
+  workflow_dispatch:
+    inputs:
+      report:
+        description: Write the weekly report as well
+        type: boolean
+        default: false
+
+# One run at a time: two runs would both add to the history and save over each other.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --frozen
+
+      - name: Pull the state from Hugging Face
+        id: pull
+        run: uv run pull-state
+      - name: Collect the price files published since the last run
+        run: uv run collect
+      - name: Normalize the rows
+        run: uv run normalize
+      - name: Build the flats and their prices
+        run: uv run build-flats
+      - name: Value the new flats and update the radar
+        run: uv run radar
+      # A notification that fails to go out shouldn't keep the new data from being published.
+      - name: Hunt for price cuts and flats far below their valuation
+        continue-on-error: true
+        run: uv run hunt
+      - name: Write the weekly report, on Mondays
+        continue-on-error: true
+        run: |
+          if [ "$(date -u +%u)" = 1 ] || [ "${{ inputs.report }}" = true ]; then
+            uv run report
+          fi
+      - name: Publish the dataset
+        run: uv run publish-dataset
+      # Even after a failed step, so the files read and the valuations paid for aren't lost.
+      - name: Push the state to Hugging Face
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
+        run: uv run push-state
+      - name: Redeploy the app, so it loads the new data
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          SPACE_OPENAI_API_KEY: ${{ secrets.SPACE_OPENAI_API_KEY }}
+        run: uv run modal deploy deploy/modal_app.py
+
+  # GitHub turns off schedules in public repositories after 60 days without commits. Enabling
+  # the workflow again, while it's still on, starts those 60 days over.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/daily.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
