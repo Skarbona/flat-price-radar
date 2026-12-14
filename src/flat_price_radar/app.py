@@ -135,9 +135,14 @@ def whole(numbers: pd.Series) -> pd.Series:
     return numbers.round().astype("Int64")
 
 
+def offered(flats: pd.DataFrame) -> pd.DataFrame:
+    """The flats on offer now, without the few houses, which the valuations leave out too."""
+    return flats[(flats["status"] == "on offer") & (flats["property_type"] == "flat")]
+
+
 def investments(flats: pd.DataFrame, radar: pd.DataFrame) -> pd.DataFrame:
     """The investments with flats on offer: where, how many flats, and their median prices."""
-    on_offer = flats[(flats["status"] == "on offer") & flats["latitude"].notna()]
+    on_offer = offered(flats).dropna(subset=["latitude"])
     keys = ["developer", "street"]
     places = on_offer.groupby(keys, dropna=False).agg(
         flats=("flat_id", "size"),
@@ -273,7 +278,7 @@ def build_app(files: dict[str, Path]) -> gr.Blocks:
     client = OpenAI(max_retries=MAX_RETRIES) if os.getenv("OPENAI_API_KEY") else None
     limits = Limits()
     latest = flats["last_seen"].max()
-    on_offer = flats[flats["status"] == "on offer"]
+    on_offer = offered(flats)
 
     def chat(message: str, history: list[dict], request: gr.Request):
         if client is None:

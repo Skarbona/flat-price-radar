@@ -35,10 +35,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         shutil.copy(SPACE_DIR / "README.md", folder)
         (Path(folder) / "index.html").write_text(page(url), encoding="utf-8")
+        # A new static Space comes with template files, such as style.css, which we don't use.
         api.upload_folder(
             folder_path=folder,
             repo_id=config.HF_SPACE_REPO,
             repo_type="space",
             commit_message=f"Show the app at {url}",
+            delete_patterns="*",
         )
     print(f"Published https://huggingface.co/spaces/{config.HF_SPACE_REPO}, showing {url}")

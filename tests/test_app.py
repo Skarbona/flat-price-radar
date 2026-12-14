@@ -19,6 +19,7 @@ FLATS = pd.DataFrame(
         "investment": [None, None, "Sycowska Residence"],
         "street": ["Góralska", "Góralska", "Sycowska"],
         "unit_id": ["A/1", "A/2", "B1"],
+        "property_type": "flat",
         "area": [40.0, 60.0, 50.0],
         "rooms": pd.array([2, None, 3], dtype="Int32"),
         "floor": pd.array([1, None, 0], dtype="Int32"),
@@ -64,6 +65,11 @@ def test_investments_on_the_map_count_their_flats_on_offer():
     places = investments(FLATS, RADAR).set_index("name")
     assert places.loc["Olczyk, Góralska", "flats"] == 1
     assert places.loc["ATAL, Sycowska", "gap"] == -0.04
+
+
+def test_the_map_leaves_out_houses():
+    houses = FLATS.assign(property_type=["flat", "house", "flat"])
+    assert investments(houses, RADAR)["name"].tolist() == ["ATAL, Sycowska"]
 
 
 def test_found_flats_put_the_ones_on_offer_first():
