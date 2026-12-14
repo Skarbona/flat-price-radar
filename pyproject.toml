@@ -61,6 +61,7 @@ testpaths = ["tests"]
 dev = [
     "ipykernel>=7.4.0",
     "matplotlib>=3.11.2",
+    "modal>=1.7.0",
     "nbconvert>=7.18.0",
     "openpyxl>=3.1.5",
     "pytest>=9.2.0",

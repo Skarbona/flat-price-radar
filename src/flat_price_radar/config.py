@@ -37,6 +37,7 @@ HF_DATASET_REPO = "skarbona/flat-price-radar"
 HF_PROMPTS_REPO = "skarbona/flat-price-radar-prompts"
 HF_VALUER_REPO = "skarbona/flat-price-radar-valuer"
 HF_SPACE_REPO = "skarbona/flat-price-radar"
+MODAL_APP = "flat-price-radar"
 NTFY_URL = "https://ntfy.sh"
 
 

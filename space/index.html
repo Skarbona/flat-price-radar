@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flat Price Radar</title>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    p { margin: 0; padding: 6px 12px; font-size: 14px; color: #666; }
+    iframe { flex: 1; width: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <p>
+    The app runs on Modal, and takes about half a minute to wake up after a quiet spell.
+    <a href="{{APP_URL}}" target="_blank">Open it on its own page</a> ·
+    <a href="https://github.com/Skarbona/flat-price-radar" target="_blank">Code</a>
+  </p>
+  <iframe src="{{APP_URL}}" title="Flat Price Radar" allow="clipboard-write"></iframe>
+</body>
+</html>
