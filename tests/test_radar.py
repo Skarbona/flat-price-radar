@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from flat_price_radar.radar import mix, radar, valuations
+from flat_price_radar.radar import PUBLISHED_COLUMNS, mix, published, radar, valuations
 
 
 def test_mix_is_a_weighted_geometric_mean():
@@ -60,3 +60,10 @@ def test_radar_compares_the_asking_price_now_with_the_valuation():
     assert table["gap"].tolist() == pytest.approx([-0.2, 0.0, 0.1])
     # Site a asks the valuation at the median, so each flat's gap is also its gap in the site.
     assert table["gap_in_site"].tolist() == pytest.approx([-0.2, 0.0, 0.1])
+
+
+def test_the_published_radar_keeps_its_public_columns_under_clear_names():
+    table = pd.DataFrame({column: [1.0] for column in [*PUBLISHED_COLUMNS, "site", "known_site"]})
+    public = published(table)
+    assert list(public.columns) == list(PUBLISHED_COLUMNS.values())
+    assert {"listed_per_m2", "xgboost_per_m2", "llm_per_m2"} <= set(public.columns)

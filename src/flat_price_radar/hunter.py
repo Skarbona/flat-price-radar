@@ -11,8 +11,8 @@ from pathlib import Path
 import pandas as pd
 
 from flat_price_radar import config, notify
-from flat_price_radar.llm_valuation import short_name
-from flat_price_radar.radar import NOTABLE_GAP
+from flat_price_radar.names import short_name
+from flat_price_radar.valuation import NOTABLE_GAP
 
 # Smaller cuts are too common to be news.
 MIN_CUT = 0.05

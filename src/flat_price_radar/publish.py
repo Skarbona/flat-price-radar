@@ -1,4 +1,6 @@
-"""Publish the flats and their price history as a dataset on Hugging Face."""
+"""Publish the flats, their price history, the radar and the latest report on Hugging Face."""
+
+import shutil
 
 import pandas as pd
 from huggingface_hub import HfApi
@@ -29,6 +31,8 @@ configs:
   default: true
 - config_name: prices
   data_files: prices.parquet
+- config_name: radar
+  data_files: radar.parquet
 ---
 
 # Flat Price Radar: asking prices of new flats in Wrocław
@@ -73,6 +77,22 @@ every flat from file to file.
 | valid_from, valid_to | First and last day the price was seen |
 | price, price_per_m2 | Asking price in PLN, and per m² |
 
+**radar**: the flats on offer that were listed since October 2025, with what they should cost.
+
+| column | meaning |
+| --- | --- |
+| flat_id, developer, street, ... | As in *flats*, with coordinates borrowed from nearby flats \
+where the file gives none |
+| listed_on, listed_per_m2 | Day the flat was listed, and its asking price per m² then |
+| price, asking_per_m2 | Asking price now in PLN, and per m² |
+| xgboost_per_m2, llm_per_m2 | The valuations of the two models, made when the flat was listed |
+| valuation | Their mix, 80% the LLM and 20% XGBoost: what the flat should cost per m² |
+| gap | asking_per_m2 ÷ valuation − 1: −0.2 is 20% below the valuation |
+| gap_in_site | The gap against the median gap of the flat's investment |
+| reason | The LLM's one-sentence reason for its valuation |
+
+**report.md** is the latest weekly report on the market.
+
 ## Good to know
 
 - These are asking prices, not transaction prices.
@@ -112,6 +132,9 @@ def main() -> None:
     folder = config.FLATS_PATH.parent
     card = dataset_card(flats, layouts=len(load_mappings(config.MAPPINGS_PATH)))
     (folder / "README.md").write_text(card, encoding="utf-8")
+    reports = sorted(config.REPORTS_DIR.glob("*.md"))
+    if reports:
+        shutil.copyfile(reports[-1], config.PUBLIC_REPORT_PATH)
 
     api = HfApi()
     api.create_repo(config.HF_DATASET_REPO, repo_type="dataset", private=False, exist_ok=True)

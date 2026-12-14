@@ -17,6 +17,9 @@ from flat_price_radar.locations import plain
 TEST_FROM = pd.Timestamp("2026-07-01")
 # Models and their settings are chosen on the months from this day to the test.
 VALIDATION_FROM = pd.Timestamp("2025-10-01")
+# Before the test, one valuation in ten missed by more than this, so a gap this wide stands out
+# (notebook 08).
+NOTABLE_GAP = 0.2
 # Outside these ranges the area or the price is a mistake in the file.
 PLAUSIBLE_AREA = (12, 300)
 PLAUSIBLE_PRICE_PER_M2 = (4_000, 80_000)

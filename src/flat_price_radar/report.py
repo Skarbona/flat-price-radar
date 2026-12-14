@@ -10,9 +10,9 @@ from openai import OpenAI
 
 from flat_price_radar import config, notify
 from flat_price_radar.flats import STALE_AFTER_DAYS
-from flat_price_radar.llm_valuation import MAX_RETRIES, short_name
-from flat_price_radar.mapping import MODEL
-from flat_price_radar.radar import NOTABLE_GAP
+from flat_price_radar.llm import MAX_RETRIES, MODEL
+from flat_price_radar.names import short_name
+from flat_price_radar.valuation import NOTABLE_GAP
 
 WEEK = pd.Timedelta(days=7)
 INVESTMENTS_SHOWN = 3

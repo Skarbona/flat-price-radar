@@ -6,7 +6,8 @@ from pathlib import Path
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
-MODEL = "gpt-6-luna"
+from flat_price_radar.llm import MODEL
+
 EXAMPLES_PER_COLUMN = 3
 
 SYSTEM_PROMPT = """\

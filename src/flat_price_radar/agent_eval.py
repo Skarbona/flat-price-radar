@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from flat_price_radar import config
 from flat_price_radar.agent import Analyst
-from flat_price_radar.llm_valuation import short_name
+from flat_price_radar.names import short_name
 
 # Thousands grouped by spaces, as in Polish ('55 424,88'), or by commas or dots ('55,424.88').
 NUMBER = re.compile(r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*")

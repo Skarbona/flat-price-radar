@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 from openai import OpenAIError
 
-from flat_price_radar.llm_valuation import LlmValuer, Valuation, prompts, short_name
+from flat_price_radar.llm_valuation import LlmValuer, Valuation, prompts
+from flat_price_radar.names import short_name
 
 
 def flat(flat_id, site, latitude, longitude, price_per_m2=10_000.0, **values) -> dict:

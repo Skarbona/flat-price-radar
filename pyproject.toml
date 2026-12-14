@@ -9,10 +9,12 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.1",
+    "gradio>=6.33.0",
     "httpx>=0.29.0",
     "huggingface-hub>=2.6.0",
     "openai>=3.66.0",
     "pandas>=3.1.2",
+    "plotly>=7.2.0",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "python-calamine>=0.10.0",
@@ -39,6 +41,8 @@ ask = "flat_price_radar.agent:main"
 evaluate-agent = "flat_price_radar.agent_eval:main"
 hunt = "flat_price_radar.hunter:main"
 report = "flat_price_radar.report:main"
+app = "flat_price_radar.app:main"
+publish-space = "flat_price_radar.space:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]

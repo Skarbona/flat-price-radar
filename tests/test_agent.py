@@ -19,30 +19,7 @@ def con(tmp_path):
         }
     )
     prices = pd.DataFrame({"flat_id": ["f0"], "price": [750_000.0]})
-    radar = pd.DataFrame(
-        {
-            column: [None]
-            for column in [
-                "flat_id",
-                "developer",
-                "investment",
-                "street",
-                "postal_code",
-                "unit_id",
-                "area",
-                "rooms",
-                "floor",
-                "listed_on",
-                "price_per_m2",
-                "price",
-                "asking_per_m2",
-                "valuation",
-                "gap",
-                "gap_in_site",
-                "reason",
-            ]
-        }
-    )
+    radar = pd.DataFrame({"flat_id": ["f0"], "gap": [-0.25]})
     paths = {name: tmp_path / f"{name}.parquet" for name in ["flats", "prices", "radar"]}
     for name, table in [("flats", flats), ("prices", prices), ("radar", radar)]:
         table.to_parquet(paths[name])

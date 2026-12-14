@@ -8,13 +8,36 @@ import numpy as np
 import pandas as pd
 
 from flat_price_radar import boosting, config
-from flat_price_radar.llm_valuation import LlmValuer, short_name
-from flat_price_radar.valuation import VALIDATION_FROM, Guess, listings, walk_forward
+from flat_price_radar.llm_valuation import LlmValuer
+from flat_price_radar.names import short_name
+from flat_price_radar.valuation import NOTABLE_GAP, VALIDATION_FROM, Guess, listings, walk_forward
 
 # The LLM's share of the valuation, chosen on the months before the test (notebook 08).
 LLM_WEIGHT = 0.8
-# Before the test, one valuation in ten missed by more than this, so a gap this wide stands out.
-NOTABLE_GAP = 0.2
+# The radar's columns as the dataset publishes them, by their names in radar().
+PUBLISHED_COLUMNS = {
+    "flat_id": "flat_id",
+    "developer": "developer",
+    "investment": "investment",
+    "street": "street",
+    "postal_code": "postal_code",
+    "unit_id": "unit_id",
+    "area": "area",
+    "rooms": "rooms",
+    "floor": "floor",
+    "latitude": "latitude",
+    "longitude": "longitude",
+    "listed_on": "listed_on",
+    "price_per_m2": "listed_per_m2",
+    "price": "price",
+    "asking_per_m2": "asking_per_m2",
+    "xgboost": "xgboost_per_m2",
+    "llm": "llm_per_m2",
+    "valuation": "valuation",
+    "gap": "gap",
+    "gap_in_site": "gap_in_site",
+    "reason": "reason",
+}
 
 
 def mix(xgboost, llm, llm_weight: float = LLM_WEIGHT):
@@ -57,6 +80,11 @@ def radar(flats: pd.DataFrame, valued: pd.DataFrame) -> pd.DataFrame:
     return table.sort_values("gap", ignore_index=True)
 
 
+def published(table: pd.DataFrame) -> pd.DataFrame:
+    """The radar as the dataset publishes it, and the app and the agent read it."""
+    return table.rename(columns=PUBLISHED_COLUMNS)[list(PUBLISHED_COLUMNS.values())]
+
+
 def main() -> None:
     config.setup_logging()
     flats = pd.read_parquet(config.FLATS_PATH)
@@ -67,6 +95,7 @@ def main() -> None:
     ]
     table = radar(flats, valued)
     table.to_parquet(config.RADAR_PATH)
+    published(table).to_parquet(config.PUBLIC_RADAR_PATH)
 
     below = (table["gap"] <= -NOTABLE_GAP).sum()
     above = (table["gap"] >= NOTABLE_GAP).sum()

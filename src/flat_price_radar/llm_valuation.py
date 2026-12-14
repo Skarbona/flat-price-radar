@@ -8,7 +8,6 @@ about Wrocław: its districts, streets and developers.
 import hashlib
 import json
 import logging
-import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,7 +21,8 @@ from tqdm import tqdm
 from flat_price_radar import config
 from flat_price_radar.baselines import nearest_places
 from flat_price_radar.boosting import centre_km
-from flat_price_radar.mapping import MODEL
+from flat_price_radar.llm import INPUT_PRICE, MAX_RETRIES, MODEL, OUTPUT_PRICE
+from flat_price_radar.names import short_name
 from flat_price_radar.valuation import COORDINATES, VALIDATION_FROM, listings, walk_forward
 
 logger = logging.getLogger(__name__)
@@ -30,12 +30,6 @@ logger = logging.getLogger(__name__)
 NEARBY_SITES = 8
 SIMILAR_FLATS = 5
 WORKERS = 16
-# The SDK retries rate limits and server errors on its own, waiting longer each time.
-MAX_RETRIES = 8
-# Dollars per token of the model, to report what a run cost.
-INPUT_PRICE = 0.10 / 1_000_000
-OUTPUT_PRICE = 0.50 / 1_000_000
-LEGAL_FORM = re.compile(r"\s+(sp\.|spółka|s\.a\.)", re.IGNORECASE)
 
 SYSTEM_PROMPT = """\
 You value new flats in Wrocław, Poland. A developer has just listed a flat for sale, and you
@@ -50,11 +44,6 @@ district, the street and the developer. Mind when each price was set."""
 class Valuation(BaseModel):
     reason: str = Field(description="One short sentence on what drove the estimate")
     price_per_m2: int = Field(description="The estimated asking price per m², in zł")
-
-
-def short_name(developer: str) -> str:
-    """The developer's name without its legal form: 'ATAL Spółka Akcyjna' -> 'ATAL'."""
-    return LEGAL_FORM.split(developer, maxsplit=1)[0].strip(' "–-,')
 
 
 def site_summaries(flats: pd.DataFrame) -> pd.DataFrame:
