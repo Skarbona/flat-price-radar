@@ -67,7 +67,15 @@ def check_dane_gov() -> tuple[str, str]:
     return OK, f"dane.gov.pl reachable, {count:,} datasets on the portal"
 
 
-CHECKS = (check_python, check_openai_key, check_huggingface, check_dane_gov)
+def check_ntfy_topic() -> tuple[str, str]:
+    # The topic is the only secret of an ntfy channel, so its name is never printed.
+    topic = os.getenv("NTFY_TOPIC", "")
+    if not topic:
+        return WARN, "NTFY_TOPIC is missing from .env: alerts are printed instead of pushed"
+    return OK, f"NTFY_TOPIC found, {len(topic)} characters long"
+
+
+CHECKS = (check_python, check_openai_key, check_huggingface, check_dane_gov, check_ntfy_topic)
 
 
 def main() -> None:

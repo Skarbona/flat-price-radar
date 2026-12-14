@@ -37,6 +37,8 @@ fine-tuning-data = "flat_price_radar.fine_tuning:main"
 publish-valuer-card = "flat_price_radar.fine_tuning:publish_card"
 ask = "flat_price_radar.agent:main"
 evaluate-agent = "flat_price_radar.agent_eval:main"
+hunt = "flat_price_radar.hunter:main"
+report = "flat_price_radar.report:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
